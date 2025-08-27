@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<hqead>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>تطبيق حساب النقاط – 38 جولة</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#141c2b; --muted:#99a2b3; --text:#e8eefc; --accent:#4f7cff;
+    --ok:#1fbf75; --warn:#ffb020; --danger:#ff5d5d; --sticky:#0d1320;
+    --border:#22304a; --input:#0b1120;
+  }
+  *{box-sizing:border-box}
+  html,body{background:var(--bg);color:var(--text);margin:0;font-family:system-ui, -apple-system, Segoe UI, Roboto, "Noto Naskh Arabic", "Segoe UI Variable","Helvetica Neue", Arial, sans-serif}
+  .container{max-width:1200px;margin:auto;padding:18px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .logo{width:56px;height:56px;border-radius:14px;object-fit:cover;border:2px solid var(--border)}
+  h1{font-size:clamp(20px,3.2vw,28px);margin:0 0 6px 0}
+  .sub{color:var(--muted);font-size:13px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+  button,.ghost{
+    background:var(--panel);border:1px solid var(--border);color:var(--text);
+    padding:10px 14px;border-radius:14px;cursor:pointer;font-weight:600
+  }
+  button:hover{border-color:#3a5279}
+  .accent{background:var(--accent);border-color:transparent}
+  .danger{background:#2b1418;border-color:#522534;color:#ffd6d9}
+  .ok{background:#15261d;border-color:#234b36;color:#bdf5dc}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+  .card{
+    background:var(--panel);border:1px solid var(--border);border-radius:16px;
+    padding:12px 14px;min-width:130px
+  }
+  .card .name{color:var(--muted);font-size:13px}
+  .card .score{font-size:26px;font-weight:800;line-height:1.1}
+  .wrap{display:grid;grid-template-columns:1fr 300px;gap:14px}
+  @media (max-width:980px){.wrap{grid-template-columns:1fr}}
+  .table-wrap{background:var(--panel);border:1px solid var(--border);border-radius:16px;overflow:auto}
+  table{border-collapse:separate;border-spacing:0;width:max(780px,100%);font-size:15px}
+  thead th{position:sticky;top:0;background:var(--sticky);z-index:5}
+  th,td{border-bottom:1px solid var(--border);padding:10px 8px;text-align:center;white-space:nowrap}
+  tbody tr:nth-child(odd){background:rgba(255,255,255,0.01)}
+  tbody tr:hover{background:rgba(255,255,255,0.03)}
+  .round-col{position:sticky;right:0;background:var(--sticky);z-index:4;border-left:1px solid var(--border);font-weight:700}
+  input[type="number"]{
+    width:86px;max-width:100%;background:var(--input);border:1px solid var(--border);
+    color:var(--text);padding:8px;border-radius:10px;outline:none
+  }
+  input[type="number"]:focus{border-color:#3a5279;box-shadow:0 0 0 3px rgba(79,124,255,0.15)}
+  .sum-col{font-weight:700;color:#b9d3ff}
+  .aside{display:flex;flex-direction:column;gap:14px}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px}
+  .panel h3{margin:4px 0 8px 0;font-size:16px}
+  ol.rank{margin:0;padding:0 18px}
+  .rank li{margin:6px 0;padding:6px 8px;border-radius:10px;background:#0f1522;border:1px solid var(--border);display:flex;justify-content:space-between}
+  .muted{color:var(--muted)}
+  .small{font-size:12px;color:var(--muted)}
+  .sticky-shadow{box-shadow:0 6px 12px rgba(0,0,0,0.35)}
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <img src="logo.png" alt="Fantasy Logo" class="logo" />
+      <div>
+        <h1>تطبيق حساب النقاط – 38 جولة</h1>
+        <div class="sub">أدخل نقاط كل جولة لكل لاعب، وسيتم حساب المجموع والترتيب تلقائيًا.</div>
+      </div>
+      <div class="bar">
+        <button class="accent" id="exportCsv">تصدير CSV</button>
+        <button class="ok" id="save">حفظ في المتصفح</button>
+        <button class="ghost" id="load">استرجاع</button>
+        <button class="danger" id="clearAll">مسح الكل</button>
+      </div>
+    </header>
+
+    <!-- بطاقات المجموع -->
+    <section class="grid" id="totalsGrid"></section>
+
+    <div class="wrap">
+      <!-- الجدول المرتب -->
+      <div class="table-wrap">
+        <table id="pointsTable" aria-label="جدول النقاط">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+          <tfoot id="tableFoot"></tfoot>
+        </table>
+      </div>
+
+      <!-- الجانب: الترتيب والملاحظات -->
+      <aside class="aside">
+        <div class="panel">
+          <h3>الترتيب الحالي</h3>
+          <ol class="rank" id="ranking"></ol>
+          <div class="small">يتحدث تلقائيًا عند تعديل أي خانة.</div>
+        </div>
+        <div class="panel">
+          <h3>اختصارات الإدخال</h3>
+          <ul class="small">
+            <li>Enter ↵: الانتقال للأسفل.</li>
+            <li>Shift + Enter: للأعلى.</li>
+            <li>الأسهم ⬅⬆⬇➡: تنقل بين الخانات.</li>
+            <li>يتم الحفظ تلقائيًا عند الضغط على “حفظ”.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const players = ["Hamza","Abderzakk","ABDEJALIL","Hicham","Othman","Brahim"];
+  const ROUNDS = 38;
+  const LS_KEY = "roundPoints_v1";
+
+  const el = (q) => document.querySelector(q);
+  const head = el("#tableHead");
+  const body = el("#tableBody");
+  const foot = el("#tableFoot");
+  const totalsGrid = el("#totalsGrid");
+  const ranking = el("#ranking");
+
+  function buildUI(){
+    totalsGrid.innerHTML = players.map(p=>`
+      <div class="card" data-player="${p}">
+        <div class="name">${p}</div>
+        <div class="score" id="total-${p}">0</div>
+      </div>
+    `).join("");
+
+    const ths = ['<th class="round-col sticky-shadow">الجولة</th>']
+      .concat(players.map(p=>`<th>${p}</th>`))
+      .concat([`<th class="sum-col">مجموع الجولة</th>`])
+      .join("");
+    head.innerHTML = `<tr>${ths}</tr>`;
+
+    let rows = "";
+    for(let r=1;r<=ROUNDS;r++){
+      const cells = players.map((p,i)=>`
+        <td>
+          <input type="number" inputmode="numeric" min="0" step="1"
+                 id="cell-r${r}-p${i}" aria-label="جولة ${r} ${p}" />
+        </td>`).join("");
+      rows += `
+        <tr>
+          <th class="round-col">#${r}</th>
+          ${cells}
+          <td class="sum-col" id="round-sum-${r}">0</td>
+        </tr>`;
+    }
+    body.innerHTML = rows;
+
+    const final = players.map((p,i)=>`<td id="col-sum-${i}" style="font-weight:800">0</td>`).join("");
+    foot.innerHTML = `
+      <tr>
+        <th class="round-col">الإجمالي</th>
+        ${final}
+        <td class="sum-col" id="grand-total">—</td>
+      </tr>`;
+
+    wireInputs();
+    updateAll();
+  }
+
+  function wireInputs(){
+    const inputs = body.querySelectorAll('input[type="number"]');
+    inputs.forEach(inp=>{
+      inp.addEventListener('input', ()=>{updateAll(); save();});
+      inp.addEventListener('keydown', e=>{
+        const id = inp.id;
+        const [r,p] = id.match(/r(\d+)-p(\d+)/).slice(1).map(Number);
+        const move = (rr,pp)=>{
+          const next = el(`#cell-r${rr}-p${pp}`);
+          if(next){ next.focus(); next.select(); }
+        };
+        if(e.key==="Enter"){
+          e.preventDefault();
+          if(e.shiftKey) move(Math.max(1,r-1), p);
+          else move(Math.min(ROUNDS,r+1), p);
+        }
+        if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)){
+          e.preventDefault();
+          if(e.key==="ArrowUp") move(Math.max(1,r-1), p);
+          if(e.key==="ArrowDown") move(Math.min(ROUNDS,r+1), p);
+          if(e.key==="ArrowLeft") move(r, Math.min(players.length-1, p+1));
+          if(e.key==="ArrowRight") move(r, Math.max(0, p-1));
+        }
+      });
+    });
+  }
+
+  function updateAll(){
+    const totals = Array(players.length).fill(0);
+    let grand = 0;
+
+    for(let r=1;r<=ROUNDS;r++){
+      let rowSum = 0;
+      for(let p=0;p<players.length;p++){
+        const v = +((el(`#cell-r${r}-p${p}`)?.value)||0);
+        rowSum += v;
+        totals[p] += v;
+      }
+      el(`#round-sum-${r}`).textContent = rowSum;
+      grand += rowSum;
+    }
+
+    for(let p=0;p<players.length;p++){
+      el(`#total-${players[p]}`).textContent = totals[p];
+      el(`#col-sum-${p}`).textContent = totals[p];
+    }
+    el("#grand-total").textContent = grand;
+
+    const rankData = players.map((name,idx)=>({name,score:totals[idx]}))
+                            .sort((a,b)=>b.score-a.score);
+    ranking.innerHTML = rankData.map((r,i)=>`
+      <li><span>${i+1}. ${r.name}</span><span class="muted">${r.score}</span></li>
+    `).join("");
+  }
+
+  function save(){
+    const data = [];
+    for(let r=1;r<=ROUNDS;r++){
+      const row=[];
+      for(let p=0;p<players.length;p++){
+        row.push(+((el(`#cell-r${r}-p${p}`)?.value)||0));
+      }
+      data.push(row);
+    }
+    localStorage.setItem(LS_KEY, JSON.stringify({players, rounds:ROUNDS, data}));
+  }
+
+  function load(){
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return;
+    try{
+      const obj = JSON.parse(raw);
+      if(JSON.stringify(obj.players)!==JSON.stringify(players) || obj.rounds!==ROUNDS) return;
+      obj.data.forEach((row,rIdx)=>{
+        row.forEach((v,pIdx)=>{
+          const cell = el(`#cell-r${rIdx+1}-p${pIdx}`);
+          if(cell) cell.value = v;
+        });
+      });
+      updateAll();
+    }catch(e){}
+  }
+
+  function clearAll(){
+    if(!confirm("هل تريد مسح جميع النقاط؟")) return;
+    const inputs = body.querySelectorAll('input[type="number"]');
+    inputs.forEach(i=>i.value="");
+    updateAll();
+    save();
+  }
+
+  function exportCSV(){
+    const header = ["Round"].concat(players).concat(["Round Total"]);
+    const lines = [header.join(",")];
+    for(let r=1;r<=ROUNDS;r++){
+      const row=[]; let rowSum=0;
+      for(let p=0;p<players.length;p++){
+        const v = +((el(`#cell-r${r}-p${p}`)?.value)||0);
+        row.push(v); rowSum+=v;
+      }
+      lines.push([`#${r}`].concat(row).concat([rowSum]).join(","));
+    }
+    const totals = players.map((_,p)=>+el(`#col-sum-${p}`).textContent||0);
+    lines.push(["TOTAL"].concat(totals).concat([totals.reduce((a,b)=>a+b,0)]).join(","));
+    const blob = new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "scores_38_rounds.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  el("#save").addEventListener("click", save);
+  el("#load").addEventListener("click", load);
+  el("#clearAll").addEventListener("click", clearAll);
+  el("#exportCsv").addEventListener("click", exportCSV);
+
+  buildUI();
+  load();
+})();
+</script>
+</body>
+</html>
